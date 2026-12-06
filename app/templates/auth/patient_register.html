@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% set hide_sidebar = true %}
+{% block title %}Patient Registration — {{ hospital_name }}{% endblock %}
+
+{% block public_content %}
+<div class="card auth-wrapper wide">
+    <div class="card-header">
+        <div>
+            <h1 class="page-title" style="font-size:1.35rem;">Create Patient Account</h1>
+            <p class="page-subtitle">Register for intelligent appointment booking and priority care tracking.</p>
+        </div>
+        <span class="badge badge-confirmed">Self-Registration</span>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.patient_register') }}">
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label">Full Name *</label>
+                <input type="text" name="full_name" class="form-control" value="{{ form_data.get('full_name', '') }}" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Username *</label>
+                <input type="text" name="username" class="form-control" value="{{ form_data.get('username', '') }}" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Email Address *</label>
+                <input type="email" name="email" class="form-control" value="{{ form_data.get('email', '') }}" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Phone Number</label>
+                <input type="text" name="phone" class="form-control" value="{{ form_data.get('phone', '') }}" placeholder="+1-555-0199">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Date of Birth</label>
+                <input type="date" name="date_of_birth" class="form-control" value="{{ form_data.get('date_of_birth', '') }}">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Gender</label>
+                <select name="gender" class="form-select">
+                    <option value="">Select...</option>
+                    <option value="Female">Female</option>
+                    <option value="Male">Male</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Blood Group</label>
+                <select name="blood_group" class="form-select">
+                    <option value="">Select...</option>
+                    {% for bg in ['O+','O-','A+','A-','B+','B-','AB+','AB-'] %}
+                    <option value="{{ bg }}">{{ bg }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Emergency Contact</label>
+                <input type="text" name="emergency_contact" class="form-control" value="{{ form_data.get('emergency_contact', '') }}">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Residential Address</label>
+            <input type="text" name="address" class="form-control" value="{{ form_data.get('address', '') }}">
+        </div>
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label">Password (min 6 chars) *</label>
+                <input type="password" name="password" class="form-control" required minlength="6">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Confirm Password *</label>
+                <input type="password" name="confirm_password" class="form-control" required minlength="6">
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%;">Complete Registration</button>
+    </form>
+
+    <p style="text-align:center; margin-top:1rem; font-size:0.88rem;">
+        Already have an account? <a href="{{ url_for('auth.patient_login') }}">Sign in here</a>.
+    </p>
+</div>
+{% endblock %}

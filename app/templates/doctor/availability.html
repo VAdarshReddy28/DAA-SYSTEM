@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Doctor Availability — {{ hospital_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Manage Availability &amp; Shifts</h1>
+        <p class="page-subtitle">Configure weekly consultation windows used by Greedy and Genetic Algorithm schedulers.</p>
+    </div>
+    <form method="POST" action="{{ url_for('doctor.availability') }}">
+        <input type="hidden" name="action" value="toggle_overall">
+        <button type="submit" class="btn {% if doctor.is_available %}btn-danger{% else %}btn-success{% endif %}">
+            {{ 'Set Status: Unavailable' if doctor.is_available else 'Set Status: Available' }}
+        </button>
+    </form>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Add or Update Shift Window</h2>
+        </div>
+        <form method="POST" action="{{ url_for('doctor.availability') }}">
+            <input type="hidden" name="action" value="add_slot">
+            <div class="form-group">
+                <label class="form-label">Day of Week</label>
+                <select name="day_of_week" class="form-select" required>
+                    {% for idx, name in day_names.items() %}
+                    <option value="{{ idx }}">{{ name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">Start Time</label>
+                    <input type="time" name="start_time" class="form-control" value="09:00" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">End Time</label>
+                    <input type="time" name="end_time" class="form-control" value="13:00" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Slot Duration (Minutes)</label>
+                <input type="number" name="slot_duration_minutes" class="form-control" value="{{ doctor.consultation_duration_minutes }}" min="10" max="120" step="5">
+            </div>
+            <button type="submit" class="btn btn-primary">Save Availability Window</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Configured Weekly Shifts ({{ slots|length }})</h2>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Day</th>
+                        <th>Window</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for av in slots %}
+                    <tr>
+                        <td><strong>{{ av.day_name }}</strong></td>
+                        <td>{{ av.start_time.strftime('%H:%M') }} – {{ av.end_time.strftime('%H:%M') }} ({{ av.slot_duration_minutes }}m)</td>
+                        <td>
+                            <span class="badge {% if av.is_active %}badge-confirmed{% else %}badge-cancelled{% endif %}">
+                                {{ 'Active' if av.is_active else 'Paused' }}
+                            </span>
+                        </td>
+                        <td style="display:flex; gap:0.35rem;">
+                            <form method="POST" action="{{ url_for('doctor.availability') }}">
+                                <input type="hidden" name="action" value="toggle_slot">
+                                <input type="hidden" name="availability_id" value="{{ av.id }}">
+                                <button type="submit" class="btn btn-outline btn-sm">{{ 'Pause' if av.is_active else 'Enable' }}</button>
+                            </form>
+                            <form method="POST" action="{{ url_for('doctor.availability') }}">
+                                <input type="hidden" name="action" value="delete_slot">
+                                <input type="hidden" name="availability_id" value="{{ av.id }}">
+                                <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4">No availability windows configured.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

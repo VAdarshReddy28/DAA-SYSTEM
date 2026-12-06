@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Appointment Management — {{ hospital_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Appointment &amp; Emergency Management</h1>
+        <p class="page-subtitle">Filter all hospital bookings, manually allocate slots with conflict checks, or log emergency walk-ins.</p>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+        <a href="{{ url_for('admin.greedy_scheduling') }}" class="btn btn-outline btn-sm">Greedy Queue</a>
+        <a href="{{ url_for('admin.genetic_scheduling') }}" class="btn btn-primary btn-sm">Genetic Optimizer</a>
+    </div>
+</div>
+
+<div class="card" style="border-color:#fca5a5; background:#fff8f8;">
+    <div class="card-header" style="border-color:#fecaca;">
+        <h2 class="card-title" style="color:var(--danger-fg);">Log Urgent / Emergency Case</h2>
+    </div>
+    <form method="POST" action="{{ url_for('admin.appointments') }}">
+        <input type="hidden" name="action" value="create_emergency">
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label">Patient *</label>
+                <select name="patient_id" class="form-select" required>
+                    {% for p in patients %}
+                    <option value="{{ p.id }}">{{ p.full_name }} ({{ p.patient_code }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Department *</label>
+                <select name="department_id" class="form-select" required>
+                    {% for dept in departments %}
+                    <option value="{{ dept.id }}">{{ dept.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Triage Reason *</label>
+                <input type="text" name="consultation_reason" class="form-control" placeholder="Acute emergency symptoms..." required>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-danger btn-sm">Register Emergency Case</button>
+    </form>
+</div>
+
+<div class="card" style="padding:0.9rem 1.25rem;">
+    <form method="GET" action="{{ url_for('admin.appointments') }}" style="display:flex; flex-wrap:wrap; gap:0.65rem; align-items:center;">
+        <select name="status" class="form-select" style="width:auto;">
+            {% for st in ['all','pending','confirmed','completed','unscheduled','reschedule_requested','cancelled'] %}
+            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>Status: {{ st.replace('_',' ')|title }}</option>
+            {% endfor %}
+        </select>
+        <select name="department_id" class="form-select" style="width:auto;">
+            <option value="">All Departments</option>
+            {% for d in departments %}
+            <option value="{{ d.id }}" {% if dept_filter == d.id %}selected{% endif %}>{{ d.name }}</option>
+            {% endfor %}
+        </select>
+        <label style="display:flex; align-items:center; gap:0.35rem; font-size:0.86rem; font-weight:600;">
+            <input type="checkbox" name="emergency" value="1" {% if emergency_only %}checked{% endif %}> Emergency Only
+        </label>
+        <button type="submit" class="btn btn-primary btn-sm">Apply Filter</button>
+        <a href="{{ url_for('admin.appointments') }}" class="btn btn-outline btn-sm">Reset</a>
+    </form>
+</div>
+
+<div class="card">
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Reference</th>
+                    <th>Patient &amp; Reason</th>
+                    <th>Department / Doctor</th>
+                    <th>Preferred / Scheduled</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Manual Controls</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for appt in appointments %}
+                <tr>
+                    <td>
+                        <strong>{{ appt.reference_code }}</strong>
+                        {% if appt.scheduling_algorithm_used %}
+                        <div><small style="color:var(--text-light);">{{ appt.scheduling_algorithm_used|title }}</small></div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ appt.patient.full_name }}</strong>
+                        <div style="font-size:0.78rem; color:var(--text-muted);">{{ appt.consultation_reason[:65] }}</div>
+                    </td>
+                    <td>
+                        {{ appt.department.name }}<br>
+                        <small style="color:var(--text-muted);">{{ appt.doctor.full_name if appt.doctor else 'Unassigned' }}</small>
+                    </td>
+                    <td>
+                        <small>Pref: {{ appt.preferred_date.isoformat() }} {{ appt.preferred_time.strftime('%H:%M') }}</small><br>
+                        {% if appt.scheduled_date %}
+                        <strong>Sched: {{ appt.scheduled_date.isoformat() }} {{ appt.scheduled_start_time.strftime('%H:%M') }}</strong>
+                        {% endif %}
+                    </td>
+                    <td><span class="badge badge-{{ appt.priority }}">{{ appt.priority|title }}</span></td>
+                    <td><span class="badge badge-{{ appt.status }}">{{ appt.status.replace('_',' ')|title }}</span></td>
+                    <td>
+                        {% if appt.status in ('pending','unscheduled','reschedule_requested') %}
+                        <details>
+                            <summary class="btn btn-outline btn-sm" style="list-style:none;">Assign Slot</summary>
+                            <form method="POST" action="{{ url_for('admin.assign_appointment', appointment_id=appt.id) }}" style="margin-top:0.4rem; padding:0.5rem; background:var(--blue-50); border-radius:var(--radius-sm); min-width:210px;">
+                                <select name="doctor_id" class="form-select" required style="margin-bottom:0.35rem; padding:0.3rem;">
+                                    {% for d in doctors if d.department_id == appt.department_id %}
+                                    <option value="{{ d.id }}" {% if appt.doctor_id == d.id %}selected{% endif %}>{{ d.full_name }}</option>
+                                    {% endfor %}
+                                </select>
+                                <input type="date" name="scheduled_date" class="form-control" value="{{ appt.preferred_date.isoformat() }}" required style="margin-bottom:0.35rem; padding:0.3rem;">
+                                <input type="time" name="scheduled_start_time" class="form-control" value="{{ appt.preferred_time.strftime('%H:%M') }}" required style="margin-bottom:0.35rem; padding:0.3rem;">
+                                <button type="submit" class="btn btn-primary btn-sm" style="width:100%;">Confirm Slot</button>
+                            </form>
+                        </details>
+                        {% elif appt.status == 'confirmed' %}
+                        <form method="POST" action="{{ url_for('admin.update_appointment_status', appointment_id=appt.id) }}" style="display:flex; gap:0.35rem;">
+                            <button type="submit" name="status" value="completed" class="btn btn-success btn-sm">Complete</button>
+                            <button type="submit" name="status" value="cancelled" class="btn btn-danger btn-sm">Cancel</button>
+                        </form>
+                        {% else %}
+                        <span style="font-size:0.8rem; color:var(--text-light);">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7">No appointments match the current filter.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% set hide_sidebar = true %}
+{% block title %}Doctor Login — {{ hospital_name }}{% endblock %}
+
+{% block public_content %}
+<div class="card auth-wrapper">
+    <div class="card-header">
+        <div>
+            <h1 class="page-title" style="font-size:1.35rem;">Doctor Portal Sign In</h1>
+            <p class="page-subtitle">Manage your clinical schedule, availability blocks, and emergency alerts.</p>
+        </div>
+        <span class="badge badge-confirmed">Physician</span>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.doctor_login') }}">
+        <div class="form-group">
+            <label class="form-label" for="loginUsername">Doctor Username or Email</label>
+            <input type="text" id="loginUsername" name="username" class="form-control" placeholder="e.g. dr.sharma" required>
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="loginPassword">Password</label>
+            <input type="password" id="loginPassword" name="password" class="form-control" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Sign In to Doctor Portal</button>
+    </form>
+
+    <div class="demo-box">
+        <strong>Demo Doctor Accounts:</strong>
+        <div style="margin-top:0.35rem;">
+            <code>dr.sharma</code> (Cardiology) or <code>dr.verma</code> (Emergency) / <code>DoctorPassword123!</code>
+        </div>
+        <div style="margin-top:0.5rem; display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="fillDemoCredentials('dr.sharma', 'DoctorPassword123!')">Fill Dr. Sharma</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="fillDemoCredentials('dr.verma', 'DoctorPassword123!')">Fill Dr. Verma</button>
+        </div>
+    </div>
+</div>
+{% endblock %}

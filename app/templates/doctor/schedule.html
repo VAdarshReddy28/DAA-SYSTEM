@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Doctor Schedule — {{ hospital_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Clinical Schedule ({{ view_mode|title }} View)</h1>
+        <p class="page-subtitle">Showing appointments from <strong>{{ start_d.isoformat() }}</strong> to <strong>{{ end_d.isoformat() }}</strong></p>
+    </div>
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <a href="{{ url_for('doctor.schedule', view='daily', date=anchor_date.isoformat()) }}" class="btn {% if view_mode == 'daily' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">Daily View</a>
+        <a href="{{ url_for('doctor.schedule', view='weekly', date=anchor_date.isoformat()) }}" class="btn {% if view_mode == 'weekly' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">Weekly View</a>
+        <form method="GET" action="{{ url_for('doctor.schedule') }}" style="display:flex; gap:0.4rem;">
+            <input type="hidden" name="view" value="{{ view_mode }}">
+            <input type="date" name="date" class="form-control" value="{{ anchor_date.isoformat() }}" style="padding:0.35rem 0.6rem;">
+            <button type="submit" class="btn btn-outline btn-sm">Go</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Assigned Appointments ({{ appointments|length }})</h2>
+        <span class="badge badge-info">{{ doctor.department.name }}</span>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date &amp; Time</th>
+                    <th>Reference</th>
+                    <th>Patient Details</th>
+                    <th>Consultation Reason</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for appt in appointments %}
+                <tr>
+                    <td>
+                        <strong>{{ appt.scheduled_date.strftime('%a, %b %d') }}</strong><br>
+                        <small>{{ appt.scheduled_start_time.strftime('%H:%M') }} – {{ appt.scheduled_end_time.strftime('%H:%M') }}</small>
+                    </td>
+                    <td><strong>{{ appt.reference_code }}</strong></td>
+                    <td>
+                        <strong>{{ appt.patient.full_name }}</strong>
+                        <div style="font-size:0.78rem; color:var(--text-muted);">
+                            {{ appt.patient.patient_code }} | {{ appt.patient.gender or 'N/A' }} | Blood: {{ appt.patient.blood_group or 'N/A' }}
+                        </div>
+                        <div style="font-size:0.78rem; color:var(--text-light);">{{ appt.patient.user.phone or '' }}</div>
+                    </td>
+                    <td>{{ appt.consultation_reason }}</td>
+                    <td><span class="badge badge-{{ appt.priority }}">{{ appt.priority|title }}</span></td>
+                    <td><span class="badge badge-{{ appt.status }}">{{ appt.status|title }}</span></td>
+                    <td>
+                        {% if appt.status == 'confirmed' %}
+                        <form method="POST" action="{{ url_for('doctor.update_appointment_status', appointment_id=appt.id) }}" style="display:flex; flex-direction:column; gap:0.35rem;">
+                            <input type="text" name="notes" class="form-control" placeholder="Clinical notes..." style="padding:0.3rem 0.5rem; font-size:0.8rem;">
+                            <div style="display:flex; gap:0.35rem;">
+                                <button type="submit" name="status" value="completed" class="btn btn-success btn-sm">Complete</button>
+                                <button type="submit" name="status" value="cancelled" class="btn btn-danger btn-sm">Cancel</button>
+                            </div>
+                        </form>
+                        {% else %}
+                        <span style="font-size:0.8rem; color:var(--text-light);">{{ appt.notes or 'Completed' }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7">No appointments scheduled in this window.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if pending_for_me %}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Pending Requests Preferring {{ doctor.full_name }}</h2>
+        <span class="badge badge-warning">{{ pending_for_me|length }} Queued</span>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Reference</th>
+                    <th>Patient</th>
+                    <th>Preferred Date/Time</th>
+                    <th>Priority</th>
+                    <th>Reason</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in pending_for_me %}
+                <tr>
+                    <td><strong>{{ p.reference_code }}</strong></td>
+                    <td>{{ p.patient.full_name }}</td>
+                    <td>{{ p.preferred_date.isoformat() }} {{ p.preferred_time.strftime('%H:%M') }}</td>
+                    <td><span class="badge badge-{{ p.priority }}">{{ p.priority|title }}</span></td>
+                    <td>{{ p.consultation_reason }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

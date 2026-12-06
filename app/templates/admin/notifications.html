@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Admin Notifications — {{ hospital_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">System Notifications &amp; Broadcasts</h1>
+        <p class="page-subtitle">Monitor operational alerts and send hospital-wide announcements.</p>
+    </div>
+    <form method="POST" action="{{ url_for('admin.notifications') }}">
+        <input type="hidden" name="action" value="mark_all">
+        <button type="submit" class="btn btn-outline">Mark All as Read</button>
+    </form>
+</div>
+
+<div class="grid-2">
+    <div class="card card-tint">
+        <div class="card-header"><h2 class="card-title">Broadcast System Announcement</h2></div>
+        <form method="POST" action="{{ url_for('admin.notifications') }}">
+            <input type="hidden" name="action" value="broadcast">
+            <div class="form-group">
+                <label class="form-label">Audience</label>
+                <select name="target_role" class="form-select">
+                    <option value="all">All Patients &amp; Doctors</option>
+                    <option value="doctor">Doctors Only</option>
+                    <option value="patient">Patients Only</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Notification Title *</label>
+                <input type="text" name="title" class="form-control" placeholder="e.g. Weekend Clinic Schedule Update" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Message *</label>
+                <textarea name="message" rows="3" class="form-control" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Send Broadcast</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h2 class="card-title">Recent Admin Alerts ({{ notifications|length }})</h2></div>
+        {% for n in notifications %}
+        <div style="padding:0.85rem; border:1px solid var(--border-color); border-radius:var(--radius-sm); margin-bottom:0.65rem; background:{% if not n.is_read %}var(--blue-50){% else %}#fff{% endif %}; display:flex; justify-content:space-between; align-items:center; gap:0.75rem;">
+            <div>
+                <div style="display:flex; align-items:center; gap:0.45rem;">
+                    <strong>{{ n.title }}</strong>
+                    <span class="badge badge-{{ n.category }}">{{ n.category|title }}</span>
+                </div>
+                <div style="font-size:0.84rem; color:var(--text-muted); margin-top:0.2rem;">{{ n.message }}</div>
+                <small style="color:var(--text-light);">{{ n.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+            </div>
+            {% if not n.is_read %}
+            <form method="POST" action="{{ url_for('admin.notifications') }}">
+                <input type="hidden" name="action" value="mark_one">
+                <input type="hidden" name="notification_id" value="{{ n.id }}">
+                <button type="submit" class="btn btn-outline btn-sm">Read</button>
+            </form>
+            {% endif %}
+        </div>
+        {% else %}
+        <p class="page-subtitle">No admin notifications.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

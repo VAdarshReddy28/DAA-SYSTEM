@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% set hide_sidebar = true %}
+{% block title %}Patient Login — {{ hospital_name }}{% endblock %}
+
+{% block public_content %}
+<div class="card auth-wrapper">
+    <div class="card-header">
+        <div>
+            <h1 class="page-title" style="font-size:1.35rem;">Patient Portal Sign In</h1>
+            <p class="page-subtitle">Access your appointments, notifications, and online booking.</p>
+        </div>
+        <span class="badge badge-info">Patient</span>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.patient_login') }}">
+        <div class="form-group">
+            <label class="form-label" for="loginUsername">Username or Email</label>
+            <input type="text" id="loginUsername" name="username" class="form-control" placeholder="e.g. rahul.sen" required>
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="loginPassword">Password</label>
+            <input type="password" id="loginPassword" name="password" class="form-control" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Sign In to Patient Portal</button>
+    </form>
+
+    <div class="demo-box">
+        <strong>Demo Patient Account:</strong> <code>rahul.sen</code> / <code>PatientPassword123!</code>
+        <div style="margin-top:0.5rem;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="fillDemoCredentials('rahul.sen', 'PatientPassword123!')">Fill Demo Patient</button>
+            <a href="{{ url_for('auth.patient_register') }}" class="btn btn-outline btn-sm">New Patient? Register</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Doctor Dashboard — {{ hospital_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ doctor.full_name }}</h1>
+        <p class="page-subtitle">
+            {{ doctor.department.name }} — {{ doctor.specialization }} | Code: <strong>{{ doctor.doctor_code }}</strong>
+            | Status: <span class="badge {% if doctor.is_available %}badge-confirmed{% else %}badge-cancelled{% endif %}">
+                {{ 'Available' if doctor.is_available else 'Unavailable' }}
+            </span>
+        </p>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+        <a href="{{ url_for('doctor.schedule') }}" class="btn btn-primary">View Full Schedule</a>
+        <a href="{{ url_for('doctor.availability') }}" class="btn btn-outline">Manage Availability</a>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-card kpi-navy">
+        <div class="kpi-label">Today's Consultations</div>
+        <div class="kpi-value">{{ metrics.today_total }}</div>
+        <div class="kpi-meta">{{ metrics.today_remaining }} active remaining</div>
+    </div>
+    <div class="kpi-card kpi-info">
+        <div class="kpi-label">7-Day Confirmed</div>
+        <div class="kpi-value">{{ metrics.week_confirmed }}</div>
+        <div class="kpi-meta">Upcoming assigned slots</div>
+    </div>
+    <div class="kpi-card kpi-success">
+        <div class="kpi-label">Completed Visits</div>
+        <div class="kpi-value">{{ metrics.completed }}</div>
+        <div class="kpi-meta">Out of {{ metrics.total_assigned }} total</div>
+    </div>
+    <div class="kpi-card kpi-danger">
+        <div class="kpi-label">Department Emergencies</div>
+        <div class="kpi-value">{{ metrics.emergency_count }}</div>
+        <div class="kpi-meta">Urgent triage cases</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Daily Workload Utilization</h2>
+        <span class="badge badge-info">{{ metrics.today_total }} / {{ doctor.max_daily_appointments }} daily cap ({{ metrics.utilization_pct }}%)</span>
+    </div>
+    <div class="progress-track">
+        <div class="progress-fill" style="width: {{ metrics.utilization_pct }}%;"></div>
+    </div>
+</div>
+
+{% if emergency_alerts %}
+<div class="card" style="border-color:#fca5a5; background:#fff5f5;">
+    <div class="card-header" style="border-color:#fecaca;">
+        <h2 class="card-title" style="color:var(--danger-fg);">Active Emergency Cases in {{ doctor.department.name }}</h2>
+        <span class="badge badge-emergency">{{ emergency_alerts|length }} Active</span>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Reference</th>
+                    <th>Patient</th>
+                    <th>Consultation Reason</th>
+                    <th>Preferred / Scheduled</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for em in emergency_alerts %}
+                <tr>
+                    <td><strong>{{ em.reference_code }}</strong></td>
+                    <td>{{ em.patient.full_name }} <small>({{ em.patient.patient_code }})</small></td>
+                    <td>{{ em.consultation_reason }}</td>
+                    <td>
+                        {% if em.scheduled_date %}
+                            {{ em.scheduled_date.isoformat() }} {{ em.scheduled_start_time.strftime('%H:%M') }}
+                        {% else %}
+                            {{ em.preferred_date.isoformat() }} {{ em.preferred_time.strftime('%H:%M') }}
+                        {% endif %}
+                    </td>
+                    <td><span class="badge badge-{{ em.status }}">{{ em.status|title }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Today's Clinical Schedule</h2>
+            <a href="{{ url_for('doctor.schedule', view='daily') }}" class="btn btn-outline btn-sm">Daily View</a>
+        </div>
+        {% if todays_appointments %}
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Patient &amp; Reason</th>
+                        <th>Priority</th>
+                        <th>Status / Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for appt in todays_appointments %}
+                    <tr>
+                        <td><strong>{{ appt.scheduled_start_time.strftime('%H:%M') }}</strong>–{{ appt.scheduled_end_time.strftime('%H:%M') }}</td>
+                        <td>
+                            <strong>{{ appt.patient.full_name }}</strong>
+                            <div style="font-size:0.8rem; color:var(--text-muted);">{{ appt.consultation_reason[:65] }}</div>
+                        </td>
+                        <td><span class="badge badge-{{ appt.priority }}">{{ appt.priority|title }}</span></td>
+                        <td>
+                            {% if appt.status == 'confirmed' %}
+                            <form method="POST" action="{{ url_for('doctor.update_appointment_status', appointment_id=appt.id) }}" style="display:inline;">
+                                <input type="hidden" name="status" value="completed">
+                                <button type="submit" class="btn btn-success btn-sm">Complete</button>
+                            </form>
+                            {% else %}
+                            <span class="badge badge-{{ appt.status }}">{{ appt.status|title }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="page-subtitle">No consultations scheduled for today yet.</p>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Recent Notifications</h2>
+            <a href="{{ url_for('doctor.notifications') }}" class="btn btn-outline btn-sm">All Alerts</a>
+        </div>
+        {% for n in notifications %}
+        <div style="padding:0.7rem; border:1px solid var(--border-color); border-radius:var(--radius-sm); margin-bottom:0.6rem; background:{% if not n.is_read %}var(--blue-50){% else %}#fff{% endif %};">
+            <div style="display:flex; justify-content:space-between;">
+                <strong style="font-size:0.88rem;">{{ n.title }}</strong>
+                <span class="badge badge-{{ n.category }}">{{ n.category|title }}</span>
+            </div>
+            <div style="font-size:0.82rem; color:var(--text-muted); margin-top:0.2rem;">{{ n.message }}</div>
+        </div>
+        {% else %}
+        <p class="page-subtitle">No recent alerts.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

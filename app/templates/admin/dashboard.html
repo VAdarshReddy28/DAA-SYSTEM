@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — {{ hospital_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Hospital Operations Dashboard</h1>
+        <p class="page-subtitle">Real-time clinical metrics, emergency triage queue, and scheduling optimization controls.</p>
+    </div>
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <a href="{{ url_for('admin.greedy_scheduling') }}" class="btn btn-outline">Run Greedy</a>
+        <a href="{{ url_for('admin.genetic_scheduling') }}" class="btn btn-primary">Run Genetic Optimizer</a>
+        <a href="{{ url_for('admin.algorithm_comparison') }}" class="btn btn-accent">Compare Algorithms</a>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-card kpi-navy">
+        <div class="kpi-label">Total Patients</div>
+        <div class="kpi-value">{{ kpis.total_patients }}</div>
+        <div class="kpi-meta">Registered patient profiles</div>
+    </div>
+    <div class="kpi-card kpi-info">
+        <div class="kpi-label">Total Doctors</div>
+        <div class="kpi-value">{{ kpis.total_doctors }}</div>
+        <div class="kpi-meta">Active clinical specialists</div>
+    </div>
+    <div class="kpi-card kpi-navy">
+        <div class="kpi-label">Total Appointments</div>
+        <div class="kpi-value">{{ kpis.total_appointments }}</div>
+        <div class="kpi-meta">{{ kpis.completed_count }} completed overall</div>
+    </div>
+    <div class="kpi-card kpi-info">
+        <div class="kpi-label">Today's Appointments</div>
+        <div class="kpi-value">{{ kpis.todays_appointments }}</div>
+        <div class="kpi-meta">Scheduled or requested today</div>
+    </div>
+    <div class="kpi-card kpi-success">
+        <div class="kpi-label">Confirmed Appointments</div>
+        <div class="kpi-value">{{ kpis.confirmed_appointments }}</div>
+        <div class="kpi-meta">Zero-conflict slots</div>
+    </div>
+    <div class="kpi-card kpi-warning">
+        <div class="kpi-label">Pending Appointments</div>
+        <div class="kpi-value">{{ kpis.pending_appointments }}</div>
+        <div class="kpi-meta">{{ kpis.unscheduled_count }} unscheduled | {{ kpis.emergency_cases }} emergencies</div>
+    </div>
+</div>
+
+{% if emergency_queue %}
+<div class="card" style="border-color:#fca5a5; background:#fff5f5;">
+    <div class="card-header" style="border-color:#fecaca;">
+        <h2 class="card-title" style="color:var(--danger-fg);">Emergency Triage Queue ({{ emergency_queue|length }} Unassigned/Pending)</h2>
+        <a href="{{ url_for('admin.genetic_scheduling') }}" class="btn btn-danger btn-sm">Optimize Immediately</a>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Reference</th>
+                    <th>Patient</th>
+                    <th>Department</th>
+                    <th>Reason</th>
+                    <th>Preferred Time</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for em in emergency_queue %}
+                <tr>
+                    <td><strong>{{ em.reference_code }}</strong></td>
+                    <td>{{ em.patient.full_name }}</td>
+                    <td>{{ em.department.name }}</td>
+                    <td>{{ em.consultation_reason }}</td>
+                    <td>{{ em.preferred_date.isoformat() }} {{ em.preferred_time.strftime('%H:%M') }}</td>
+                    <td><span class="badge badge-{{ em.status }}">{{ em.status|title }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Appointments by Status</h2>
+        </div>
+        <div class="chart-box">
+            <canvas id="adminStatusChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Department Volume Distribution</h2>
+        </div>
+        <div class="chart-box">
+            <canvas id="adminDeptChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Recent Appointments</h2>
+            <a href="{{ url_for('admin.appointments') }}" class="btn btn-outline btn-sm">Manage All</a>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Ref</th>
+                        <th>Patient / Dept</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for appt in recent_appointments %}
+                    <tr>
+                        <td><strong>{{ appt.reference_code }}</strong></td>
+                        <td>
+                            {{ appt.patient.full_name }}<br>
+                            <small style="color:var(--text-muted);">{{ appt.department.name }}</small>
+                        </td>
+                        <td><span class="badge badge-{{ appt.priority }}">{{ appt.priority|title }}</span></td>
+                        <td><span class="badge badge-{{ appt.status }}">{{ appt.status.replace('_', ' ')|title }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Recent Algorithm Runs</h2>
+            <a href="{{ url_for('admin.algorithm_comparison') }}" class="btn btn-outline btn-sm">Comparison View</a>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Run Code</th>
+                        <th>Algorithm</th>
+                        <th>Scheduled</th>
+                        <th>Fitness</th>
+                        <th>Avg Wait</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in recent_runs %}
+                    <tr>
+                        <td><strong>{{ r.run_code }}</strong></td>
+                        <td>
+                            <span class="badge {% if r.algorithm_name == 'genetic' %}badge-confirmed{% else %}badge-normal{% endif %}">
+                                {{ r.algorithm_name|title }}
+                            </span>
+                            {% if r.is_simulation %}<small style="color:var(--text-light);">(Sim)</small>{% endif %}
+                        </td>
+                        <td>{{ r.scheduled_count }}/{{ r.total_appointments }}</td>
+                        <td><strong>{{ r.fitness_score }}</strong></td>
+                        <td>{{ r.avg_waiting_time_minutes }}m</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5">No scheduling runs yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (typeof Chart === "undefined") return;
+
+    const statusCtx = document.getElementById("adminStatusChart");
+    if (statusCtx) {
+        new Chart(statusCtx, {
+            type: "doughnut",
+            data: {
+                labels: {{ status_chart['labels'] | tojson }},
+                datasets: [{
+                    data: {{ status_chart['values'] | tojson }},
+                    backgroundColor: ["#16a34a", "#f59e0b", "#0284c7", "#64748b", "#ef4444"],
+                    borderWidth: 2,
+                    borderColor: "#ffffff"
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+        });
+    }
+
+    const deptCtx = document.getElementById("adminDeptChart");
+    if (deptCtx) {
+        new Chart(deptCtx, {
+            type: "bar",
+            data: {
+                labels: {{ dept_stats | map(attribute='name') | list | tojson }},
+                datasets: [{
+                    label: "Appointments",
+                    data: {{ dept_stats | map(attribute='count') | list | tojson }},
+                    backgroundColor: "#0ea5e9",
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Unscheduled Appointment Tracking — {{ hospital_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Unscheduled Appointment Tracking</h1>
+        <p class="page-subtitle">Inspect unallocated requests, view constraint diagnostics, and manually rescue or re-queue for optimization.</p>
+    </div>
+    {% if unscheduled %}
+    <form method="POST" action="{{ url_for('admin.unscheduled_tracking') }}">
+        <input type="hidden" name="action" value="requeue_all">
+        <button type="submit" class="btn btn-primary">Re-Queue All to Pending</button>
+    </form>
+    {% endif %}
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Unscheduled Cases ({{ unscheduled|length }})</h2>
+        <span class="badge badge-warning">Requires Resolution</span>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Reference</th>
+                    <th>Patient &amp; Department</th>
+                    <th>Preferred Window</th>
+                    <th>Priority</th>
+                    <th>Diagnostic Reason</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for appt in unscheduled %}
+                <tr>
+                    <td><strong>{{ appt.reference_code }}</strong></td>
+                    <td>
+                        <strong>{{ appt.patient.full_name }}</strong><br>
+                        <small style="color:var(--text-muted);">{{ appt.department.name }}</small>
+                    </td>
+                    <td>{{ appt.preferred_date.isoformat() }} {{ appt.preferred_time.strftime('%H:%M') }}</td>
+                    <td><span class="badge badge-{{ appt.priority }}">{{ appt.priority|title }}</span></td>
+                    <td style="max-width:280px; font-size:0.84rem; color:var(--danger-fg);">
+                        {{ appt.unscheduled_reason or 'No compatible slot found in search horizon.' }}
+                    </td>
+                    <td>
+                        <div style="display:flex; flex-direction:column; gap:0.4rem;">
+                            <form method="POST" action="{{ url_for('admin.unscheduled_tracking') }}">
+                                <input type="hidden" name="action" value="requeue">
+                                <input type="hidden" name="appointment_id" value="{{ appt.id }}">
+                                <button type="submit" class="btn btn-outline btn-sm">Move to Pending</button>
+                            </form>
+                            <details>
+                                <summary class="btn btn-primary btn-sm" style="list-style:none;">Manual Rescue</summary>
+                                <form method="POST" action="{{ url_for('admin.assign_appointment', appointment_id=appt.id) }}" style="margin-top:0.4rem; padding:0.5rem; background:var(--blue-50); border-radius:var(--radius-sm);">
+                                    <select name="doctor_id" class="form-select" required style="margin-bottom:0.3rem; padding:0.3rem;">
+                                        {% for d in doctors if d.department_id == appt.department_id %}
+                                        <option value="{{ d.id }}">{{ d.full_name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <input type="date" name="scheduled_date" class="form-control" value="{{ today_str }}" required style="margin-bottom:0.3rem; padding:0.3rem;">
+                                    <input type="time" name="scheduled_start_time" class="form-control" value="10:00" required style="margin-bottom:0.3rem; padding:0.3rem;">
+                                    <button type="submit" class="btn btn-success btn-sm" style="width:100%;">Confirm Slot</button>
+                                </form>
+                            </details>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6">Zero unscheduled appointments! All requests are currently resolved or pending optimization.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

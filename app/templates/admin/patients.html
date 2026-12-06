@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Patient Management — {{ hospital_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Patient Management</h1>
+        <p class="page-subtitle">Search, register, and manage hospital patient records.</p>
+    </div>
+    <form method="GET" action="{{ url_for('admin.patients') }}" style="display:flex; gap:0.5rem;">
+        <input type="text" name="q" class="form-control" value="{{ search_query }}" placeholder="Search name, code, email...">
+        <button type="submit" class="btn btn-outline">Search</button>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Add New Patient Record</h2>
+    </div>
+    <form method="POST" action="{{ url_for('admin.patients') }}">
+        <input type="hidden" name="action" value="create_patient">
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label">Full Name *</label>
+                <input type="text" name="full_name" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Username *</label>
+                <input type="text" name="username" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Email *</label>
+                <input type="email" name="email" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Phone</label>
+                <input type="text" name="phone" class="form-control">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Gender</label>
+                <select name="gender" class="form-select">
+                    <option value="">Select...</option>
+                    <option value="Female">Female</option>
+                    <option value="Male">Male</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Blood Group</label>
+                <select name="blood_group" class="form-select">
+                    <option value="">Select...</option>
+                    {% for bg in ['O+','O-','A+','A-','B+','B-','AB+','AB-'] %}
+                    <option value="{{ bg }}">{{ bg }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Create Patient</button>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Registered Patients ({{ patients|length }})</h2>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Patient Name</th>
+                    <th>Email / Phone</th>
+                    <th>Demographics</th>
+                    <th>Appointments</th>
+                    <th>Account</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in patients %}
+                <tr>
+                    <td><strong>{{ p.patient_code }}</strong></td>
+                    <td>{{ p.full_name }}</td>
+                    <td>
+                        {{ p.user.email }}<br>
+                        <small style="color:var(--text-muted);">{{ p.user.phone or 'N/A' }}</small>
+                    </td>
+                    <td>{{ p.gender or 'N/A' }} | {{ p.blood_group or 'N/A' }}</td>
+                    <td>{{ p.appointments|length }}</td>
+                    <td>
+                        <span class="badge {% if p.user.is_active %}badge-confirmed{% else %}badge-cancelled{% endif %}">
+                            {{ 'Active' if p.user.is_active else 'Inactive' }}
+                        </span>
+                    </td>
+                    <td>
+                        <form method="POST" action="{{ url_for('admin.patients') }}">
+                            <input type="hidden" name="action" value="toggle_active">
+                            <input type="hidden" name="user_id" value="{{ p.user.id }}">
+                            <button type="submit" class="btn btn-outline btn-sm">
+                                {{ 'Deactivate' if p.user.is_active else 'Activate' }}
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7">No patients found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

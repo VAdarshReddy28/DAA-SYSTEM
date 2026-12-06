@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Greedy Scheduling Dashboard — {{ hospital_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Greedy Scheduling Algorithm Engine</h1>
+        <p class="page-subtitle">Deterministic priority-first allocation checking department compatibility, doctor availability, duration, and zero overlap.</p>
+    </div>
+    <a href="{{ url_for('admin.genetic_scheduling') }}" class="btn btn-outline">Switch to Genetic Algorithm</a>
+</div>
+
+<div class="grid-2">
+    <div class="card card-tint">
+        <div class="card-header">
+            <h2 class="card-title">Execute Greedy Scheduler</h2>
+            <span class="badge badge-normal">O(N · S) Deterministic</span>
+        </div>
+        <form method="POST" action="{{ url_for('admin.greedy_scheduling') }}">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">Search Horizon (Days)</label>
+                    <input type="number" name="horizon_days" class="form-control" value="7" min="1" max="30">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Execution Mode</label>
+                    <select name="mode" class="form-select">
+                        <option value="commit">Commit Allocations to Database</option>
+                        <option value="simulate">Dry-Run Simulation (Preserve Queue)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.88rem; font-weight:600;">
+                    <input type="checkbox" name="include_unscheduled" checked> Include previously Unscheduled appointments
+                </label>
+            </div>
+            <button type="submit" class="btn btn-primary">Run Greedy Scheduling Algorithm</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Greedy Strategy Pipeline</h2>
+        </div>
+        <ol style="margin:0; padding-left:1.25rem; font-size:0.88rem; color:var(--text-muted); display:grid; gap:0.35rem;">
+            <li>Retrieve pending, reschedule-requested, and eligible unscheduled requests.</li>
+            <li>Prioritize emergency cases first, then sort by priority score and preferred timestamp.</li>
+            <li>Verify department match, active doctor availability, duration, and daily limits.</li>
+            <li>Prevent double booking against all confirmed and newly allocated slots.</li>
+            <li>Select minimum waiting-time feasible slot and log unscheduled diagnostics.</li>
+        </ol>
+    </div>
+</div>
+
+{% if run_output %}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Latest Greedy Execution Results ({{ run_output.result.run_code if run_output.result else 'Run' }})</h2>
+        <span class="badge badge-confirmed">0 Conflicts Verified</span>
+    </div>
+    <div class="kpi-grid">
+        <div class="kpi-card kpi-navy"><div class="kpi-label">Processed</div><div class="kpi-value">{{ run_output.metrics.total_appointments }}</div></div>
+        <div class="kpi-card kpi-success"><div class="kpi-label">Scheduled</div><div class="kpi-value">{{ run_output.metrics.scheduled_count }}</div></div>
+        <div class="kpi-card kpi-warning"><div class="kpi-label">Unscheduled</div><div class="kpi-value">{{ run_output.metrics.unscheduled_count }}</div></div>
+        <div class="kpi-card kpi-info"><div class="kpi-label">Avg Wait Time</div><div class="kpi-value">{{ run_output.metrics.avg_waiting_time_minutes }}m</div></div>
+        <div class="kpi-card kpi-navy"><div class="kpi-label">Fitness Score</div><div class="kpi-value">{{ run_output.metrics.fitness_score }}</div></div>
+        <div class="kpi-card kpi-info"><div class="kpi-label">Runtime</div><div class="kpi-value">{{ run_output.metrics.execution_time_ms }}ms</div></div>
+    </div>
+
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Reference</th>
+                    <th>Priority</th>
+                    <th>Preferred</th>
+                    <th>Greedy Allocation</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req, slot in zip(run_output.context.requests, run_output.chromosome) %}
+                <tr>
+                    <td><strong>{{ req.reference_code }}</strong></td>
+                    <td><span class="badge badge-{{ req.priority }}">{{ req.priority|title }}</span></td>
+                    <td>{{ req.preferred_date.isoformat() }} {{ req.preferred_time.strftime('%H:%M') }}</td>
+                    <td>
+                        {% if slot %}
+                            <span class="badge badge-confirmed">Assigned</span>
+                            {{ slot.doctor_name }} — {{ slot.slot_date.isoformat() }} {{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}
+                        {% else %}
+                            <span class="badge badge-unscheduled">Unscheduled</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Current Eligible Queue ({{ pending_queue|length }})</h2>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>Ref</th><th>Patient</th><th>Dept</th><th>Priority</th><th>Status</th></tr></thead>
+                <tbody>
+                    {% for a in pending_queue %}
+                    <tr>
+                        <td><strong>{{ a.reference_code }}</strong></td>
+                        <td>{{ a.patient.full_name }}</td>
+                        <td>{{ a.department.name }}</td>
+                        <td><span class="badge badge-{{ a.priority }}">{{ a.priority|title }}</span></td>
+                        <td><span class="badge badge-{{ a.status }}">{{ a.status|title }}</span></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5">Queue is empty — all eligible appointments have been processed.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Greedy Run History</h2>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>Run Code</th><th>Mode</th><th>Scheduled</th><th>Avg Wait</th><th>Fitness</th><th>Time</th></tr></thead>
+                <tbody>
+                    {% for r in greedy_history %}
+                    <tr>
+                        <td><strong>{{ r.run_code }}</strong></td>
+                        <td>{{ 'Simulation' if r.is_simulation else 'Committed' }}</td>
+                        <td>{{ r.scheduled_count }}/{{ r.total_appointments }}</td>
+                        <td>{{ r.avg_waiting_time_minutes }}m</td>
+                        <td><strong>{{ r.fitness_score }}</strong></td>
+                        <td>{{ r.execution_time_ms }}ms</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

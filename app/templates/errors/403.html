@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% set hide_sidebar = true %}
+{% block title %}Access Denied (403) — {{ hospital_name }}{% endblock %}
+{% block public_content %}
+<div class="card auth-wrapper" style="text-align:center;">
+    <h1 style="color:var(--danger-fg); margin-top:0;">403 — Role Authorization Required</h1>
+    <p class="page-subtitle">You do not have permission to access this portal resource.</p>
+    <div style="margin-top:1.25rem;">
+        <a href="{{ url_for('main.index') }}" class="btn btn-primary">Return to Homepage</a>
+    </div>
+</div>
+{% endblock %}

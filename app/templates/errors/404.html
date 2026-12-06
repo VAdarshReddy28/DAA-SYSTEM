@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% set hide_sidebar = true %}
+{% block title %}Page Not Found (404) — {{ hospital_name }}{% endblock %}
+{% block public_content %}
+<div class="card auth-wrapper" style="text-align:center;">
+    <h1 style="color:var(--navy-900); margin-top:0;">404 — Page Not Found</h1>
+    <p class="page-subtitle">The requested healthcare portal page could not be located.</p>
+    <div style="margin-top:1.25rem;">
+        <a href="{{ url_for('main.index') }}" class="btn btn-primary">Return to Homepage</a>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Department Management — {{ hospital_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Department Management</h1>
+        <p class="page-subtitle">Configure clinical departments, wings, and department heads.</p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Create Department</h2>
+    </div>
+    <form method="POST" action="{{ url_for('admin.departments') }}">
+        <input type="hidden" name="action" value="create_department">
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label">Department Name *</label>
+                <input type="text" name="name" class="form-control" placeholder="e.g. Dermatology" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Code *</label>
+                <input type="text" name="code" class="form-control" placeholder="DERM" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Floor / Wing</label>
+                <input type="text" name="floor_location" class="form-control" placeholder="Floor 3 - Wing A">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Head Doctor</label>
+                <input type="text" name="head_doctor_name" class="form-control">
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Description</label>
+            <input type="text" name="description" class="form-control">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Add Department</button>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Hospital Departments ({{ departments|length }})</h2>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Location &amp; Head</th>
+                    <th>Doctors</th>
+                    <th>Appointments</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in departments %}
+                <tr>
+                    <td><strong>{{ d.code }}</strong></td>
+                    <td>
+                        <strong>{{ d.name }}</strong>
+                        <div style="font-size:0.78rem; color:var(--text-muted);">{{ d.description or '' }}</div>
+                    </td>
+                    <td>
+                        {{ d.floor_location or 'N/A' }}<br>
+                        <small style="color:var(--text-muted);">{{ d.head_doctor_name or 'TBD' }}</small>
+                    </td>
+                    <td>{{ dept_counts[d.id].doctors }}</td>
+                    <td>{{ dept_counts[d.id].appointments }} ({{ dept_counts[d.id].pending }} pending)</td>
+                    <td>
+                        <span class="badge {% if d.is_active %}badge-confirmed{% else %}badge-cancelled{% endif %}">
+                            {{ 'Active' if d.is_active else 'Inactive' }}
+                        </span>
+                    </td>
+                    <td>
+                        <form method="POST" action="{{ url_for('admin.departments') }}">
+                            <input type="hidden" name="action" value="toggle_active">
+                            <input type="hidden" name="department_id" value="{{ d.id }}">
+                            <button type="submit" class="btn btn-outline btn-sm">{{ 'Disable' if d.is_active else 'Enable' }}</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

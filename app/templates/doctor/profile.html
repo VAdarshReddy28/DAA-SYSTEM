@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Doctor Profile — {{ hospital_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Doctor Profile</h1>
+        <p class="page-subtitle">{{ doctor.doctor_code }} | License: {{ doctor.license_number }} | {{ doctor.department.name }}</p>
+    </div>
+</div>
+
+<div class="card" style="max-width:740px;">
+    <form method="POST" action="{{ url_for('doctor.profile') }}">
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label">Full Name *</label>
+                <input type="text" name="full_name" class="form-control" value="{{ user.full_name }}" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Phone</label>
+                <input type="text" name="phone" class="form-control" value="{{ user.phone or '' }}">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Qualification</label>
+                <input type="text" name="qualification" class="form-control" value="{{ doctor.qualification or '' }}">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Max Daily Appointments</label>
+                <input type="number" name="max_daily_appointments" class="form-control" value="{{ doctor.max_daily_appointments }}" min="1" max="40">
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Clinical Bio</label>
+            <textarea name="bio" rows="3" class="form-control">{{ doctor.bio or '' }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Save Doctor Profile</button>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ hospital_name }}{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b2545'/%3E%3Cpath d='M16 7v18M7 16h18' stroke='%2338bdf8' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+    <header class="top-navbar">
+        <div class="navbar-inner">
+            <div style="display:flex; align-items:center; gap:0.75rem;">
+                {% if current_user %}
+                <button type="button" id="sidebarToggleBtn" class="mobile-menu-btn">Menu</button>
+                {% endif %}
+                <a href="{{ url_for('main.index') }}" class="brand-logo">
+                    <span class="brand-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 5v14M5 12h14"/>
+                        </svg>
+                    </span>
+                    <span>MedOptima <span style="font-weight:400; opacity:0.8;">Scheduler</span></span>
+                </a>
+            </div>
+
+            <nav class="nav-links">
+                <a href="{{ url_for('main.index') }}" class="nav-link-item">Home</a>
+                {% if current_user %}
+                    {% if current_user.role == 'patient' %}
+                        <a href="{{ url_for('patient.dashboard') }}" class="nav-link-item">Patient Portal</a>
+                        <a href="{{ url_for('patient.notifications') }}" class="nav-link-item">
+                            Alerts {% if unread_notifications %}<span class="notif-badge">{{ unread_notifications }}</span>{% endif %}
+                        </a>
+                    {% elif current_user.role == 'doctor' %}
+                        <a href="{{ url_for('doctor.dashboard') }}" class="nav-link-item">Doctor Portal</a>
+                        <a href="{{ url_for('doctor.notifications') }}" class="nav-link-item">
+                            Alerts {% if unread_notifications %}<span class="notif-badge">{{ unread_notifications }}</span>{% endif %}
+                        </a>
+                    {% elif current_user.role == 'admin' %}
+                        <a href="{{ url_for('admin.dashboard') }}" class="nav-link-item">Admin Console</a>
+                        <a href="{{ url_for('admin.algorithm_comparison') }}" class="nav-link-item">Greedy vs GA</a>
+                        <a href="{{ url_for('admin.notifications') }}" class="nav-link-item">
+                            Alerts {% if unread_notifications %}<span class="notif-badge">{{ unread_notifications }}</span>{% endif %}
+                        </a>
+                    {% endif %}
+                    <span class="nav-user-pill">
+                        <span>{{ current_user.full_name }}</span>
+                        <span class="badge badge-info" style="font-size:0.68rem;">{{ current_user.role|upper }}</span>
+                    </span>
+                    <a href="{{ url_for('auth.logout') }}" class="nav-link-item" style="background:rgba(239,68,68,0.22);">Sign Out</a>
+                {% else %}
+                    <a href="{{ url_for('auth.patient_login') }}" class="nav-link-item">Patient Login</a>
+                    <a href="{{ url_for('auth.doctor_login') }}" class="nav-link-item">Doctor Login</a>
+                    <a href="{{ url_for('auth.admin_login') }}" class="nav-link-item">Admin Login</a>
+                    <a href="{{ url_for('auth.patient_register') }}" class="btn btn-accent btn-sm">Register</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+
+    {% if current_user and not hide_sidebar %}
+    <div class="portal-shell">
+        <aside id="portalSidebar" class="portal-sidebar">
+            {% if current_user.role == 'patient' %}
+                <div class="sidebar-section-label">Patient Portal</div>
+                <a href="{{ url_for('patient.dashboard') }}" class="sidebar-link {% if request.endpoint == 'patient.dashboard' %}active{% endif %}">Dashboard</a>
+                <a href="{{ url_for('patient.book_appointment') }}" class="sidebar-link {% if request.endpoint == 'patient.book_appointment' %}active{% endif %}">Book Appointment</a>
+                <a href="{{ url_for('patient.appointments') }}" class="sidebar-link {% if request.endpoint == 'patient.appointments' %}active{% endif %}">My Appointments</a>
+                <a href="{{ url_for('patient.profile') }}" class="sidebar-link {% if request.endpoint == 'patient.profile' %}active{% endif %}">My Profile</a>
+                <a href="{{ url_for('patient.notifications') }}" class="sidebar-link {% if request.endpoint == 'patient.notifications' %}active{% endif %}">
+                    Notifications {% if unread_notifications %}<span class="notif-badge">{{ unread_notifications }}</span>{% endif %}
+                </a>
+            {% elif current_user.role == 'doctor' %}
+                <div class="sidebar-section-label">Doctor Portal</div>
+                <a href="{{ url_for('doctor.dashboard') }}" class="sidebar-link {% if request.endpoint == 'doctor.dashboard' %}active{% endif %}">Dashboard</a>
+                <a href="{{ url_for('doctor.schedule') }}" class="sidebar-link {% if request.endpoint == 'doctor.schedule' %}active{% endif %}">Daily &amp; Weekly Schedule</a>
+                <a href="{{ url_for('doctor.availability') }}" class="sidebar-link {% if request.endpoint == 'doctor.availability' %}active{% endif %}">Availability Slots</a>
+                <a href="{{ url_for('doctor.profile') }}" class="sidebar-link {% if request.endpoint == 'doctor.profile' %}active{% endif %}">Doctor Profile</a>
+                <a href="{{ url_for('doctor.notifications') }}" class="sidebar-link {% if request.endpoint == 'doctor.notifications' %}active{% endif %}">
+                    Alerts {% if unread_notifications %}<span class="notif-badge">{{ unread_notifications }}</span>{% endif %}
+                </a>
+            {% elif current_user.role == 'admin' %}
+                <div class="sidebar-section-label">Hospital Overview</div>
+                <a href="{{ url_for('admin.dashboard') }}" class="sidebar-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}">Admin Dashboard</a>
+                <a href="{{ url_for('admin.appointments') }}" class="sidebar-link {% if request.endpoint == 'admin.appointments' %}active{% endif %}">Appointments</a>
+                <a href="{{ url_for('admin.patients') }}" class="sidebar-link {% if request.endpoint == 'admin.patients' %}active{% endif %}">Patients</a>
+                <a href="{{ url_for('admin.doctors') }}" class="sidebar-link {% if request.endpoint == 'admin.doctors' %}active{% endif %}">Doctors</a>
+                <a href="{{ url_for('admin.departments') }}" class="sidebar-link {% if request.endpoint == 'admin.departments' %}active{% endif %}">Departments</a>
+
+                <div class="sidebar-section-label">Optimization Engines</div>
+                <a href="{{ url_for('admin.greedy_scheduling') }}" class="sidebar-link {% if request.endpoint == 'admin.greedy_scheduling' %}active{% endif %}">Greedy Scheduler</a>
+                <a href="{{ url_for('admin.genetic_scheduling') }}" class="sidebar-link {% if request.endpoint == 'admin.genetic_scheduling' %}active{% endif %}">Genetic Algorithm</a>
+                <a href="{{ url_for('admin.algorithm_comparison') }}" class="sidebar-link {% if request.endpoint == 'admin.algorithm_comparison' %}active{% endif %}">Algorithm Comparison</a>
+                <a href="{{ url_for('admin.unscheduled_tracking') }}" class="sidebar-link {% if request.endpoint == 'admin.unscheduled_tracking' %}active{% endif %}">Unscheduled Queue</a>
+
+                <div class="sidebar-section-label">Analytics &amp; System</div>
+                <a href="{{ url_for('admin.reports') }}" class="sidebar-link {% if request.endpoint == 'admin.reports' %}active{% endif %}">Reports &amp; Statistics</a>
+                <a href="{{ url_for('admin.notifications') }}" class="sidebar-link {% if request.endpoint == 'admin.notifications' %}active{% endif %}">
+                    Notifications {% if unread_notifications %}<span class="notif-badge">{{ unread_notifications }}</span>{% endif %}
+                </a>
+            {% endif %}
+        </aside>
+
+        <main class="portal-main">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, msg in messages %}
+                        <div class="alert alert-{{ category }}">{{ msg }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+    {% else %}
+    <main class="public-container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, msg in messages %}
+                    <div class="alert alert-{{ category }}">{{ msg }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        {% block public_content %}{% endblock %}
+    </main>
+    {% endif %}
+
+    <footer class="site-footer">
+        <strong>{{ hospital_name }}</strong> — Intelligent Healthcare Appointment Scheduling Using Greedy &amp; Genetic Algorithm Optimization
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

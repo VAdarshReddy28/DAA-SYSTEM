@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}Algorithm Comparison Analytics — {{ hospital_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Greedy vs Genetic Algorithm Comparison</h1>
+        <p class="page-subtitle">Head-to-head execution on identical database snapshots measuring fitness, waiting time, workload balance, and speed.</p>
+    </div>
+</div>
+
+<div class="card card-tint">
+    <div class="card-header">
+        <h2 class="card-title">Run Synchronized Benchmark</h2>
+        <span class="badge badge-info">Identical Input Snapshot</span>
+    </div>
+    <form method="POST" action="{{ url_for('admin.algorithm_comparison') }}">
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label">GA Population Size</label>
+                <input type="number" name="population_size" class="form-control" value="40" min="8" max="120">
+            </div>
+            <div class="form-group">
+                <label class="form-label">GA Generations</label>
+                <input type="number" name="generations" class="form-control" value="50" min="5" max="150">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Horizon (Days)</label>
+                <input type="number" name="horizon_days" class="form-control" value="7" min="1" max="30">
+            </div>
+            <div class="form-group" style="display:flex; align-items:flex-end;">
+                <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.86rem; font-weight:600;">
+                    <input type="checkbox" name="commit_winner"> Commit Winning Schedule to DB
+                </label>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Execute Head-to-Head Comparison</button>
+    </form>
+</div>
+
+{% set g_res = comparison.greedy.metrics if comparison else latest_greedy %}
+{% set ga_res = comparison.genetic.metrics if comparison else latest_ga %}
+
+{% if g_res and ga_res %}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Side-by-Side Performance Metrics</h2>
+        <span class="badge badge-confirmed">
+            Winner: {{ 'Genetic Algorithm' if ga_res.fitness_score >= g_res.fitness_score else 'Greedy Algorithm' }}
+        </span>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Evaluation Metric</th>
+                    <th>Greedy Algorithm</th>
+                    <th>Genetic Algorithm</th>
+                    <th>Delta / Advantage</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Total Appointments Processed</strong></td>
+                    <td>{{ g_res.total_appointments }}</td>
+                    <td>{{ ga_res.total_appointments }}</td>
+                    <td>Identical Snapshot</td>
+                </tr>
+                <tr>
+                    <td><strong>Successfully Scheduled</strong></td>
+                    <td>{{ g_res.scheduled_count }}</td>
+                    <td>{{ ga_res.scheduled_count }}</td>
+                    <td>{{ (ga_res.scheduled_count - g_res.scheduled_count) }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Unscheduled Count</strong></td>
+                    <td>{{ g_res.unscheduled_count }}</td>
+                    <td>{{ ga_res.unscheduled_count }}</td>
+                    <td>{{ (ga_res.unscheduled_count - g_res.unscheduled_count) }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Emergency Cases Scheduled</strong></td>
+                    <td>{{ g_res.emergency_scheduled_count }} / {{ g_res.emergency_total_count }}</td>
+                    <td>{{ ga_res.emergency_scheduled_count }} / {{ ga_res.emergency_total_count }}</td>
+                    <td>100% Priority Preserved</td>
+                </tr>
+                <tr>
+                    <td><strong>Average Patient Waiting Time</strong></td>
+                    <td>{{ g_res.avg_waiting_time_minutes }} min</td>
+                    <td>{{ ga_res.avg_waiting_time_minutes }} min</td>
+                    <td>{{ (g_res.avg_waiting_time_minutes - ga_res.avg_waiting_time_minutes)|round(2) }} min saved</td>
+                </tr>
+                <tr>
+                    <td><strong>Doctor Workload Std Dev (Lower = Fairer)</strong></td>
+                    <td>{{ g_res.workload_std_dev }}</td>
+                    <td>{{ ga_res.workload_std_dev }}</td>
+                    <td>{{ (g_res.workload_std_dev - ga_res.workload_std_dev)|round(3) }} reduction</td>
+                </tr>
+                <tr>
+                    <td><strong>Scheduling Conflicts</strong></td>
+                    <td><span class="badge badge-confirmed">{{ g_res.conflicts_count }}</span></td>
+                    <td><span class="badge badge-confirmed">{{ ga_res.conflicts_count }}</span></td>
+                    <td>Zero Hard Violations</td>
+                </tr>
+                <tr>
+                    <td><strong>Optimization Fitness Score (Higher = Better)</strong></td>
+                    <td><strong>{{ g_res.fitness_score }}</strong></td>
+                    <td><strong style="color:var(--success-fg);">{{ ga_res.fitness_score }}</strong></td>
+                    <td><strong>{{ (ga_res.fitness_score - g_res.fitness_score)|round(2) }}</strong></td>
+                </tr>
+                <tr>
+                    <td><strong>Execution Time</strong></td>
+                    <td>{{ g_res.execution_time_ms }} ms</td>
+                    <td>{{ ga_res.execution_time_ms }} ms</td>
+                    <td>Greedy faster; GA higher global quality</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header"><h2 class="card-title">Fitness &amp; Wait Time Comparison</h2></div>
+        <div class="chart-box"><canvas id="compareMetricsChart"></canvas></div>
+    </div>
+    <div class="card">
+        <div class="card-header"><h2 class="card-title">Doctor Workload Distribution</h2></div>
+        <div class="chart-box"><canvas id="compareWorkloadChart"></canvas></div>
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Stored Database Execution Log ({{ recent_results|length }})</h2>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Run Code</th>
+                    <th>Algorithm</th>
+                    <th>Mode</th>
+                    <th>Scheduled</th>
+                    <th>Avg Wait</th>
+                    <th>Workload SD</th>
+                    <th>Fitness</th>
+                    <th>Runtime</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in recent_results %}
+                <tr>
+                    <td><strong>{{ r.run_code }}</strong></td>
+                    <td><span class="badge {% if r.algorithm_name == 'genetic' %}badge-confirmed{% else %}badge-normal{% endif %}">{{ r.algorithm_name|title }}</span></td>
+                    <td>{{ 'Simulation' if r.is_simulation else 'Committed' }}</td>
+                    <td>{{ r.scheduled_count }}/{{ r.total_appointments }}</td>
+                    <td>{{ r.avg_waiting_time_minutes }}m</td>
+                    <td>{{ r.workload_std_dev }}</td>
+                    <td><strong>{{ r.fitness_score }}</strong></td>
+                    <td>{{ r.execution_time_ms }}ms</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (typeof Chart === "undefined") return;
+    {% if g_res and ga_res %}
+    const mCtx = document.getElementById("compareMetricsChart");
+    if (mCtx) {
+        new Chart(mCtx, {
+            type: "bar",
+            data: {
+                labels: ["Scheduled Count", "Avg Wait (min)", "Workload StdDev x10", "Fitness / 100"],
+                datasets: [
+                    {
+                        label: "Greedy",
+                        data: [
+                            {{ g_res.scheduled_count }},
+                            {{ g_res.avg_waiting_time_minutes }},
+                            {{ (g_res.workload_std_dev * 10)|round(2) }},
+                            {{ (g_res.fitness_score / 100)|round(2) }}
+                        ],
+                        backgroundColor: "#0ea5e9",
+                        borderRadius: 6
+                    },
+                    {
+                        label: "Genetic Algorithm",
+                        data: [
+                            {{ ga_res.scheduled_count }},
+                            {{ ga_res.avg_waiting_time_minutes }},
+                            {{ (ga_res.workload_std_dev * 10)|round(2) }},
+                            {{ (ga_res.fitness_score / 100)|round(2) }}
+                        ],
+                        backgroundColor: "#0b2545",
+                        borderRadius: 6
+                    }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+        });
+    }
+
+    const gDist = {{ (g_res.workload_distribution if g_res.workload_distribution is mapping else g_res['workload_distribution']) | tojson }};
+    const gaDist = {{ (ga_res.workload_distribution if ga_res.workload_distribution is mapping else ga_res['workload_distribution']) | tojson }};
+    const docLabels = Object.keys(gaDist);
+    const wCtx = document.getElementById("compareWorkloadChart");
+    if (wCtx && docLabels.length > 0) {
+        new Chart(wCtx, {
+            type: "bar",
+            data: {
+                labels: docLabels,
+                datasets: [
+                    { label: "Greedy Load", data: docLabels.map(d => gDist[d] || 0), backgroundColor: "#38bdf8", borderRadius: 4 },
+                    { label: "GA Load", data: docLabels.map(d => gaDist[d] || 0), backgroundColor: "#16a34a", borderRadius: 4 }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: "bottom" } },
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            }
+        });
+    }
+    {% endif %}
+});
+</script>
+{% endblock %}

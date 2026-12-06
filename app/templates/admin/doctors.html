@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Doctor Management — {{ hospital_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Doctor Management</h1>
+        <p class="page-subtitle">Manage specialist roster, department assignments, daily capacity, and availability.</p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Onboard New Doctor</h2>
+    </div>
+    <form method="POST" action="{{ url_for('admin.doctors') }}">
+        <input type="hidden" name="action" value="create_doctor">
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label">Full Name *</label>
+                <input type="text" name="full_name" class="form-control" placeholder="Dr. ..." required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Username *</label>
+                <input type="text" name="username" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Email *</label>
+                <input type="email" name="email" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Department *</label>
+                <select name="department_id" class="form-select" required>
+                    {% for dept in departments %}
+                    <option value="{{ dept.id }}">{{ dept.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Specialization *</label>
+                <input type="text" name="specialization" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">License Number *</label>
+                <input type="text" name="license_number" class="form-control" placeholder="MED-XXXX-0001" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Slot Duration (Min)</label>
+                <input type="number" name="consultation_duration_minutes" class="form-control" value="30" min="15" max="90">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Max Daily Cap</label>
+                <input type="number" name="max_daily_appointments" class="form-control" value="12" min="1" max="30">
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Add Doctor (With Mon–Fri Shift)</button>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Medical Staff Directory ({{ doctors|length }})</h2>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Doctor</th>
+                    <th>Department &amp; Specialization</th>
+                    <th>Confirmed Load</th>
+                    <th>Slot / Daily Cap</th>
+                    <th>Availability</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for doc in doctors %}
+                <tr>
+                    <td><strong>{{ doc.doctor_code }}</strong></td>
+                    <td>
+                        <strong>{{ doc.full_name }}</strong><br>
+                        <small style="color:var(--text-muted);">{{ doc.qualification or 'MD' }} | {{ doc.experience_years }} yrs</small>
+                    </td>
+                    <td>
+                        {{ doc.department.name }}<br>
+                        <small style="color:var(--text-muted);">{{ doc.specialization }}</small>
+                    </td>
+                    <td><strong>{{ doctor_loads.get(doc.id, 0) }}</strong> active</td>
+                    <td>{{ doc.consultation_duration_minutes }}m / {{ doc.max_daily_appointments }} max</td>
+                    <td>
+                        <span class="badge {% if doc.is_available %}badge-confirmed{% else %}badge-cancelled{% endif %}">
+                            {{ 'Available' if doc.is_available else 'Unavailable' }}
+                        </span>
+                    </td>
+                    <td>
+                        <form method="POST" action="{{ url_for('admin.doctors') }}">
+                            <input type="hidden" name="action" value="toggle_availability">
+                            <input type="hidden" name="doctor_id" value="{{ doc.id }}">
+                            <button type="submit" class="btn btn-outline btn-sm">
+                                {{ 'Pause' if doc.is_available else 'Enable' }}
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
